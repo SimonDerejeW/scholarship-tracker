@@ -6,3 +6,5 @@ Friends applying to master's programmes overlap heavily, so Programmes and Schol
 
 - Fully separate trackers per person: no shared data, everyone re-types the same Programmes.
 - Everything visible to the group: simplest sharing, but exposes outcomes people may not want seen.
+
+A Member may also keep Private entries outside the Catalog: see ADR 0006.
