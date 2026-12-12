@@ -17,8 +17,12 @@ A source of funding that is applied to separately from any Programme, with its o
 _Avoid_: Grant, funding, award, opportunity
 
 **Catalog entry**:
-A Programme or Scholarship in the Catalog: what an Application is made to, and what Deadlines and Requirements belong to.
+A Programme or Scholarship in the Catalog, seen by every Member. An Application is made to a Catalog entry or a Private entry, and Deadlines and Requirements belong to one or the other.
 _Avoid_: Opportunity, listing, item
+
+**Private entry**:
+A Programme or Scholarship that only the Member who added it can see, kept outside the Catalog. It has Deadlines, Requirements and Applications like a Catalog entry. Its Member may share it to the Catalog, after which it is a Catalog entry for good; a Catalog entry never becomes private.
+_Avoid_: Private catalog, personal programme, hidden entry
 
 **Deadline**:
 A named calendar date by which something must be submitted for a Programme or Scholarship (e.g. "Scholarship priority", "Final, 12:00 CET"); one can have several. An exact cutoff time, if any, lives in its name.
@@ -29,7 +33,7 @@ One thing a Programme or Scholarship asks applicants to provide (e.g. CV, two re
 _Avoid_: Document, prerequisite
 
 **Requirement pool**:
-The common Requirements offered when adding one to a Programme or Scholarship: every Requirement already in the Catalog, most used first, then a built-in starter list. Picking one copies its label and usual note to be adjusted; the copy is not linked to where it came from.
+The common Requirements offered when adding one to a Programme or Scholarship: every Requirement already in the Catalog or in the Member's own Private entries, most used first, then a built-in starter list. Picking one copies its label and usual note to be adjusted; the copy is not linked to where it came from.
 _Avoid_: Template, library, preset
 
 ## Tracking
@@ -61,7 +65,7 @@ _Avoid_: Custom task, note
 ## People
 
 **Member**:
-A person invited into the circle who can see and edit the Catalog and keep their own Applications.
+A person invited into the circle who can see and edit the Catalog and keep their own Private entries and Applications.
 _Avoid_: User, friend, account
 
 **Admin**:
