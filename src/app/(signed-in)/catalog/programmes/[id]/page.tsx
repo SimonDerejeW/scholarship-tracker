@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { BackLink, Loading } from "@/components/board";
 import { EntryDetail } from "../../entry-detail";
-import { FundingIncluded } from "../../funding-included";
+import { FundingIncluded } from "../../tags";
 import { loadProgramme } from "./load";
 
 export default function ProgrammePage({ params }: PageProps<"/catalog/programmes/[id]">) {

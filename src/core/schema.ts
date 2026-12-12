@@ -76,7 +76,7 @@ export const allowlistEntry = pgTable("allowlist_entry", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
-// The Catalog.
+// The Catalog, and each Member's Private entries beside it (ADR 0006).
 
 export const programme = pgTable("programme", {
   id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
@@ -86,6 +86,8 @@ export const programme = pgTable("programme", {
   link: text("link"),
   fundingIncluded: boolean("funding_included").notNull().default(false),
   notes: text("notes"),
+  /** Seen only by the Member who added it; false once shared to the Catalog, for good. */
+  isPrivate: boolean("is_private").notNull().default(false),
   addedBy: text("added_by")
     .notNull()
     .references(() => member.id),
@@ -101,6 +103,8 @@ export const scholarship = pgTable("scholarship", {
   /** What it covers, e.g. tuition and a monthly stipend. */
   coverage: text("coverage"),
   notes: text("notes"),
+  /** Seen only by the Member who added it; false once shared to the Catalog, for good. */
+  isPrivate: boolean("is_private").notNull().default(false),
   addedBy: text("added_by")
     .notNull()
     .references(() => member.id),

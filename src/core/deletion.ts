@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { KINDS, type CatalogEntry } from "./entries";
+import { and, eq } from "drizzle-orm";
+import { KINDS, visibleTo, type CatalogEntry } from "./entries";
 import { NotAllowedError } from "./errors";
 import { found, isId } from "./fields";
 import type { Db } from "./index";
@@ -13,11 +13,15 @@ export function deletionOperations(db: Db) {
     /**
      * Deletes a Programme or Scholarship, with its Deadlines and Requirements. Refused unless
      * this Member added it and no Member has an Application to it; the refusal never says whose.
+     * Someone else's Private entry is not found.
      */
     async deleteCatalogEntry(memberId: string, entry: CatalogEntry): Promise<void> {
       const { table, name, owner } = KINDS[entry.kind];
       const rows = isId(entry.id)
-        ? await db.select({ addedBy: table.addedBy }).from(table).where(eq(table.id, entry.id))
+        ? await db
+            .select({ addedBy: table.addedBy })
+            .from(table)
+            .where(and(eq(table.id, entry.id), visibleTo(table, memberId)))
         : [];
       found(rows, name);
       if (rows[0].addedBy !== memberId) {

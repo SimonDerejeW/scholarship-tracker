@@ -13,7 +13,7 @@ import { requireMember } from "@/server/session";
 import { EditableList } from "./forms";
 import { entryHref } from "./routes";
 
-type Named = { name: string };
+type Named = { name: string; isPrivate: boolean };
 
 /** The page that edits a Programme's or Scholarship's Deadlines. */
 export function DeadlinesEditor({
@@ -39,6 +39,7 @@ export function DeadlinesEditor({
         edit={editDeadline}
         remove={removeDeadline}
         rowName="Deadline"
+        isPrivate={data.isPrivate}
       />
     </>
   );
@@ -71,6 +72,7 @@ export async function RequirementsEditor({
         remove={removeRequirement}
         suggestions={suggestions}
         rowName="Requirement"
+        isPrivate={data.isPrivate}
       />
     </>
   );

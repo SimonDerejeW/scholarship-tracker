@@ -1,11 +1,11 @@
 import { asc } from "drizzle-orm";
-import { belongsTo, requireEntry, type CatalogEntry } from "./entries";
+import { belongsTo, ofVisibleEntry, requireEntry, type CatalogEntry } from "./entries";
 import type { Db } from "./index";
 import { requirement } from "./schema";
 
 // The Requirement pool: common Requirements offered when adding one to a
 // Programme or Scholarship. Picking one copies it; it stays unlinked from where
-// it came from.
+// it came from. A Member's pool draws on the Catalog and their own Private entries only.
 
 export type SuggestedRequirement = { label: string; note: string | null };
 
@@ -25,15 +25,15 @@ type PoolEntry = { count: number; spellings: Map<string, number>; notes: Map<str
 export function requirementPoolOperations(db: Db) {
   return {
     /**
-     * Requirements worth adding to this Programme or Scholarship: those already in the Catalog,
-     * most used first, then the rest of a starter list of common ones. Each
+     * Requirements worth adding to this Programme or Scholarship: those already in the Catalog
+     * or the Member's own Private entries, most used first, then the rest of a starter list of common ones. Each
      * carries the note most often given with it.
      */
     async suggestRequirements(
-      _memberId: string,
+      memberId: string,
       entry: CatalogEntry,
     ): Promise<SuggestedRequirement[]> {
-      await requireEntry(db, entry);
+      await requireEntry(db, memberId, entry);
       const inCatalog = await db
         .select({
           label: requirement.label,
@@ -41,6 +41,7 @@ export function requirementPoolOperations(db: Db) {
           isOwn: belongsTo(requirement, entry).mapWith(Boolean),
         })
         .from(requirement)
+        .where(ofVisibleEntry(db, requirement, memberId))
         .orderBy(asc(requirement.id));
 
       // Labels that differ only in case or spacing are the same Requirement,

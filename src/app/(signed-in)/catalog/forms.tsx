@@ -3,15 +3,23 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useActionState, useId, useRef, useState, type MouseEvent } from "react";
-import { BoardColumns, BoardRows, boardRow, FormError, SectionHeading } from "@/components/board";
+import {
+  BoardColumns,
+  BoardRows,
+  boardRow,
+  FormError,
+  SectionHeading,
+} from "@/components/board";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import type { CatalogEntry } from "@/core";
 import type { CatalogMatch, FormState } from "@/server/catalog-actions";
 import { entryHref } from "./routes";
+import { Private } from "./tags";
 
 type FormAction = (state: FormState, formData: FormData) => Promise<FormState>;
 
@@ -32,12 +40,15 @@ export function ProgrammeForm({
   programme,
   submitLabel,
   findMatches,
+  chooseVisibility = false,
 }: {
   action: FormAction;
   programme?: ProgrammeValues;
   submitLabel: string;
-  /** Given when adding, to show matching Programmes already in the Catalog. */
+  /** Given when adding, to show matching Programmes already added. */
   findMatches?: FindMatches;
+  /** When adding: offer the Catalog (the default) or a Private entry. */
+  chooseVisibility?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const values = state.values ?? {
@@ -51,6 +62,7 @@ export function ProgrammeForm({
 
   return (
     <form action={formAction} className="mt-8 flex max-w-form flex-col gap-6">
+      {chooseVisibility && <VisibilityField defaultValue={state.values?.visibility} />}
       <NameField
         hint="e.g. MSc Data Science"
         defaultValue={values.name}
@@ -93,12 +105,15 @@ export function ScholarshipForm({
   scholarship,
   submitLabel,
   findMatches,
+  chooseVisibility = false,
 }: {
   action: FormAction;
   scholarship?: ScholarshipValues;
   submitLabel: string;
-  /** Given when adding, to show matching Scholarships already in the Catalog. */
+  /** Given when adding, to show matching Scholarships already added. */
   findMatches?: FindMatches;
+  /** When adding: offer the Catalog (the default) or a Private entry. */
+  chooseVisibility?: boolean;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const values = state.values ?? {
@@ -111,6 +126,7 @@ export function ScholarshipForm({
 
   return (
     <form action={formAction} className="mt-8 flex max-w-form flex-col gap-6">
+      {chooseVisibility && <VisibilityField defaultValue={state.values?.visibility} />}
       <NameField
         hint="e.g. DAAD Study Scholarship"
         defaultValue={values.name}
@@ -198,7 +214,7 @@ function NameField({
       after={
         findMatches && (
           <div role="status">
-            {matches.length > 0 && <AlreadyInCatalog matches={matches} kind={kind} />}
+            {matches.length > 0 && <AlreadyAdded matches={matches} kind={kind} />}
           </div>
         )
       }
@@ -218,7 +234,11 @@ function NameField({
   );
 }
 
-function AlreadyInCatalog({
+/**
+ * Entries the Member can already see that look like the one being added or shared, each
+ * linking to it; their own Private entries are tagged.
+ */
+export function AlreadyAdded({
   matches,
   kind,
 }: {
@@ -227,9 +247,7 @@ function AlreadyInCatalog({
 }) {
   return (
     <div>
-      <p className="board-caps text-label font-semibold text-muted-foreground">
-        Already in Catalog
-      </p>
+      <p className="board-caps text-label font-semibold text-muted-foreground">Already added</p>
       <ul>
         {matches.map((match) => (
           <li key={match.id}>
@@ -242,9 +260,41 @@ function AlreadyInCatalog({
                 <span className="text-muted-foreground"> · {match.detail}</span>
               </span>
             </Link>
+            {match.isPrivate && (
+              <span className="ml-2">
+                <Private />
+              </span>
+            )}
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Who will see an entry being added: everyone, in the Catalog, or only this Member. */
+function VisibilityField({ defaultValue }: { defaultValue?: string }) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <Label id={id} asChild>
+        <span>Who sees it</span>
+      </Label>
+      <RadioGroup
+        name="visibility"
+        defaultValue={defaultValue === "private" ? "private" : "catalog"}
+        aria-labelledby={id}
+        className="grid-cols-2"
+      >
+        <RadioGroupItem value="catalog">
+          <span className="block font-medium">Catalog</span>
+          <span className="block text-sm text-muted-foreground">Everyone in the circle</span>
+        </RadioGroupItem>
+        <RadioGroupItem value="private">
+          <span className="block font-medium">Private</span>
+          <span className="block text-sm text-muted-foreground">Only you</span>
+        </RadioGroupItem>
+      </RadioGroup>
     </div>
   );
 }
@@ -337,6 +387,7 @@ export function EditableList({
   edit,
   remove,
   rowName,
+  isPrivate,
   suggestions = [],
 }: {
   rows: Row[];
@@ -345,6 +396,8 @@ export function EditableList({
   edit: (id: number, state: FormState, formData: FormData) => Promise<FormState>;
   remove: (id: number) => Promise<void>;
   rowName: string;
+  /** On a Private entry, a removal touches only the Member's own entry. */
+  isPrivate: boolean;
   suggestions?: Suggestion[];
 }) {
   return (
@@ -365,6 +418,7 @@ export function EditableList({
                   edit={edit.bind(null, row.id)}
                   remove={remove.bind(null, row.id)}
                   rowName={rowName}
+                  isPrivate={isPrivate}
                 />
               </li>
             ))}
@@ -385,18 +439,20 @@ function EditableRow({
   edit,
   remove,
   rowName,
+  isPrivate,
 }: {
   row: Row;
   fields: RowField[];
   edit: FormAction;
   remove: () => Promise<void>;
   rowName: string;
+  isPrivate: boolean;
 }) {
   const [state, formAction, pending] = useActionState(edit, {});
   const values = state.values ?? row;
 
   function confirmRemove(event: MouseEvent) {
-    if (!confirm(`Remove this ${rowName} for everyone?`)) {
+    if (!confirm(`Remove this ${rowName}${isPrivate ? "" : " for everyone"}?`)) {
       event.preventDefault();
     }
   }

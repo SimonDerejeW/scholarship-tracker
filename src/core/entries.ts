@@ -1,4 +1,4 @@
-import { asc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { InvalidInputError } from "./errors";
 import { found, isId, optional, required } from "./fields";
 import type { Db } from "./index";
@@ -6,8 +6,11 @@ import { deadline, programme, requirement, scholarship } from "./schema";
 
 // What Programmes and Scholarships share: their Deadlines and Requirements.
 
-/** A Programme or Scholarship in the Catalog. */
+/** A Programme or Scholarship: a Catalog entry, or a Member's Private entry. */
 export type CatalogEntry = { kind: keyof typeof KINDS; id: number };
+
+/** Who sees a new entry: everyone, in the Catalog, or only the Member adding it (ADR 0006). */
+export type Visibility = "catalog" | "private";
 
 /**
  * Each kind of entry: its table, its name, and the column pointing a Deadline, Requirement or
@@ -33,12 +36,12 @@ export function entryListOperations(db: Db) {
   return {
     /** Adds a Deadline to a Programme or Scholarship. Returns its id. */
     async addDeadline(
-      _memberId: string,
+      memberId: string,
       entry: CatalogEntry,
       input: DeadlineInput,
     ): Promise<number> {
       const fields = deadlineFields(input);
-      await requireEntry(db, entry);
+      await requireEntry(db, memberId, entry);
       const [row] = await db
         .insert(deadline)
         .values({ ...fields, ...owner(entry) })
@@ -47,28 +50,28 @@ export function entryListOperations(db: Db) {
     },
 
     /** Replaces a Deadline's label and date. */
-    async editDeadline(_memberId: string, id: number, input: DeadlineInput): Promise<void> {
+    async editDeadline(memberId: string, id: number, input: DeadlineInput): Promise<void> {
       const rows = await db
         .update(deadline)
         .set(deadlineFields(input))
-        .where(eq(deadline.id, id))
+        .where(and(eq(deadline.id, id), ofVisibleEntry(db, deadline, memberId)))
         .returning({ id: deadline.id });
       found(rows, "Deadline");
     },
 
     /** Removes a Deadline; removing one that's already gone does nothing. */
-    async removeDeadline(_memberId: string, id: number): Promise<void> {
-      await db.delete(deadline).where(eq(deadline.id, id));
+    async removeDeadline(memberId: string, id: number): Promise<void> {
+      await db.delete(deadline).where(and(eq(deadline.id, id), ofVisibleEntry(db, deadline, memberId)));
     },
 
     /** Adds a Requirement to a Programme or Scholarship. Returns its id. */
     async addRequirement(
-      _memberId: string,
+      memberId: string,
       entry: CatalogEntry,
       input: RequirementInput,
     ): Promise<number> {
       const fields = requirementFields(input);
-      await requireEntry(db, entry);
+      await requireEntry(db, memberId, entry);
       const [row] = await db
         .insert(requirement)
         .values({ ...fields, ...owner(entry) })
@@ -77,18 +80,18 @@ export function entryListOperations(db: Db) {
     },
 
     /** Replaces a Requirement's label and note. */
-    async editRequirement(_memberId: string, id: number, input: RequirementInput): Promise<void> {
+    async editRequirement(memberId: string, id: number, input: RequirementInput): Promise<void> {
       const rows = await db
         .update(requirement)
         .set(requirementFields(input))
-        .where(eq(requirement.id, id))
+        .where(and(eq(requirement.id, id), ofVisibleEntry(db, requirement, memberId)))
         .returning({ id: requirement.id });
       found(rows, "Requirement");
     },
 
     /** Removes a Requirement; removing one that's already gone does nothing. */
-    async removeRequirement(_memberId: string, id: number): Promise<void> {
-      await db.delete(requirement).where(eq(requirement.id, id));
+    async removeRequirement(memberId: string, id: number): Promise<void> {
+      await db.delete(requirement).where(and(eq(requirement.id, id), ofVisibleEntry(db, requirement, memberId)));
     },
   };
 }
@@ -146,13 +149,42 @@ export async function bySoonestDeadline<Row extends { id: number }>(
   return listed.sort((a, b) => group(a) - group(b) || date(a).localeCompare(date(b)));
 }
 
-/** Throws NotFoundError unless this Programme or Scholarship exists. */
-export async function requireEntry(db: Db, entry: CatalogEntry) {
+/**
+ * Throws NotFoundError unless this Programme or Scholarship exists and the Member can see it:
+ * someone else's Private entry is not found, like one that doesn't exist.
+ */
+export async function requireEntry(db: Db, memberId: string, entry: CatalogEntry) {
   const { table, name } = KINDS[entry.kind];
   const rows = isId(entry.id)
-    ? await db.select({ id: table.id }).from(table).where(eq(table.id, entry.id))
+    ? await db
+        .select({ id: table.id })
+        .from(table)
+        .where(and(eq(table.id, entry.id), visibleTo(table, memberId)))
     : [];
   found(rows, name);
+}
+
+/** Entries this Member can see: the Catalog, and their own Private entries. */
+export function visibleTo(table: typeof programme | typeof scholarship, memberId: string) {
+  return or(eq(table.isPrivate, false), eq(table.addedBy, memberId));
+}
+
+/** Whether a Deadline or Requirement belongs to an entry this Member can see. */
+export function ofVisibleEntry(
+  db: Db,
+  table: typeof deadline | typeof requirement,
+  memberId: string,
+) {
+  return or(
+    inArray(
+      table.programmeId,
+      db.select({ id: programme.id }).from(programme).where(visibleTo(programme, memberId)),
+    ),
+    inArray(
+      table.scholarshipId,
+      db.select({ id: scholarship.id }).from(scholarship).where(visibleTo(scholarship, memberId)),
+    ),
+  );
 }
 
 /** Whether a Deadline or Requirement belongs to this entry. */

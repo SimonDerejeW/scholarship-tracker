@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { InvalidInputError, NotAllowedError, NotFoundError, type CatalogEntry } from "@/core";
+import {
+  InvalidInputError,
+  NotAllowedError,
+  NotFoundError,
+  type CatalogEntry,
+  type Visibility,
+} from "@/core";
 import { core } from "./core";
 import { requireMember } from "./session";
 import { today } from "./today";
@@ -14,7 +20,7 @@ export async function addProgramme(_state: FormState, formData: FormData): Promi
   const member = await requireMember();
   let id = 0;
   const state = await mutate(formData, async () => {
-    id = await core.addProgramme(member.id, programmeInput(formData));
+    id = await core.addProgramme(member.id, programmeInput(formData), visibility(formData));
   });
   if (state.error) {
     return state;
@@ -41,7 +47,7 @@ export async function addScholarship(_state: FormState, formData: FormData): Pro
   const member = await requireMember();
   let id = 0;
   const state = await mutate(formData, async () => {
-    id = await core.addScholarship(member.id, scholarshipInput(formData));
+    id = await core.addScholarship(member.id, scholarshipInput(formData), visibility(formData));
   });
   if (state.error) {
     return state;
@@ -64,16 +70,20 @@ export async function editScholarship(
   redirect(`/catalog/scholarships/${id}`);
 }
 
-/** An existing entry an add form shows as a possible duplicate of what is being typed. */
-export type CatalogMatch = { id: number; name: string; detail: string };
+/** An existing entry shown as a possible duplicate of what is being added or shared. */
+export type CatalogMatch = { id: number; name: string; detail: string; isPrivate: boolean };
 
-/** How many possible duplicates an add form shows at most. */
+/** How many possible duplicates are shown at most. */
 const MATCHES_SHOWN = 5;
 
-/** Programmes or Scholarships already in the Catalog that match a name being typed. */
+/**
+ * Programmes or Scholarships the Member can see (the Catalog and their own Private entries)
+ * matching a name being typed, or the name of an entry about to be shared, leaving that one out.
+ */
 export async function findInCatalog(
   kind: CatalogEntry["kind"],
   query: string,
+  exceptId?: number,
 ): Promise<CatalogMatch[]> {
   const member = await requireMember();
   if (query.trim().length < 2) {
@@ -82,9 +92,34 @@ export async function findInCatalog(
   const found = await core.searchCatalog(member.id, query, await today());
   const matches =
     kind === "programme"
-      ? found.programmes.map(({ id, name, university }) => ({ id, name, detail: university }))
-      : found.scholarships.map(({ id, name, provider }) => ({ id, name, detail: provider }));
-  return matches.slice(0, MATCHES_SHOWN);
+      ? found.programmes.map(({ id, name, university, isPrivate }) => ({
+          id,
+          name,
+          detail: university,
+          isPrivate,
+        }))
+      : found.scholarships.map(({ id, name, provider, isPrivate }) => ({
+          id,
+          name,
+          detail: provider,
+          isPrivate,
+        }));
+  return matches.filter(({ id }) => id !== exceptId).slice(0, MATCHES_SHOWN);
+}
+
+/** Makes one of the Member's Private entries a Catalog entry, for good. */
+export async function shareToCatalog(entry: CatalogEntry, _state: FormState): Promise<FormState> {
+  const member = await requireMember();
+  try {
+    await core.shareToCatalog(member.id, entry);
+  } catch (error) {
+    if (error instanceof NotFoundError) {
+      return { error: error.message };
+    }
+    throw error;
+  }
+  revalidatePath("/", "layout");
+  return {};
 }
 
 /**
@@ -192,6 +227,11 @@ function scholarshipInput(formData: FormData) {
     coverage: text(formData, "coverage"),
     notes: text(formData, "notes"),
   };
+}
+
+/** Who sees an entry being added; the Catalog unless Private was picked. */
+function visibility(formData: FormData): Visibility {
+  return formData.get("visibility") === "private" ? "private" : "catalog";
 }
 
 function deadlineInput(formData: FormData) {
