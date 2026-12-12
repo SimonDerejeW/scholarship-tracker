@@ -12,9 +12,12 @@ import type { FormState } from "@/server/catalog-actions";
  */
 export function DeleteEntry({
   kindName,
+  isPrivate,
   action,
 }: {
   kindName: string;
+  /** Only its Member sees a Private entry, so deleting it is not "for everyone". */
+  isPrivate: boolean;
   action: (state: FormState) => Promise<FormState>;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -22,7 +25,7 @@ export function DeleteEntry({
   function confirmDelete(event: MouseEvent) {
     if (
       !confirm(
-        `Delete this ${kindName} for everyone? Its Deadlines and Requirements will be deleted too.`,
+        `Delete this ${kindName}${isPrivate ? "" : " for everyone"}? Its Deadlines and Requirements will be deleted too.`,
       )
     ) {
       event.preventDefault();

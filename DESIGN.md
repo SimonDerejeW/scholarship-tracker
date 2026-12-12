@@ -250,7 +250,7 @@ Restyled shadcn (radix base), set as board lettering: condensed, semibold, upper
 - **State:** hover lifts to Band Lit with an amber stroke; tapping fills the add form rather than toggling a selected state.
 
 ### Tags
-- **Style:** a small bordered box: transparent, edge stroke, 4px corners, label type in caps, ink text. FUNDING INCLUDED is the shipped tag.
+- **Style:** a small bordered box: transparent, edge stroke, 4px corners, label type in caps, ink text. The shipped tags are FUNDING INCLUDED and PRIVATE (on a Private entry's board row, under its name, and beside the kind line on its page).
 
 ### Inputs / Fields
 - **Style:** Row Band fill, edge stroke, 4px corners, 44px tall, 12px padding, body type in ink, mute placeholders, amber caret. Textareas size to content from 112px.
@@ -258,6 +258,7 @@ Restyled shadcn (radix base), set as board lettering: condensed, semibold, upper
 - **Focus:** stroke and 2px outline both turn amber. Hover lifts the stroke to mute.
 - **Error / Disabled:** an invalid field swaps its stroke to ink; the message is an ErrorNote. Disabled is 50% opacity.
 - **Checkbox:** 20px square, 4px corners, Row Band fill, edge stroke, with a 44px hit area. Checked, it fills ink with a board-coloured tick, never amber: a Checklist is mostly ticks, and amber is scarce.
+- **Choice (radio group):** no circles. Each option is a framed box (Row Band fill, edge stroke, 4px corners, 44px min height) holding a checkbox-style square and its label over a mute hint; the picked box takes an ink stroke and an ink-filled tick. Options sit side by side, e.g. CATALOG / PRIVATE on the add forms.
 
 ### Navigation
 - **Style:** condensed caps tabs (control type), 44px tall, 24px apart, sitting on the header's hairline.

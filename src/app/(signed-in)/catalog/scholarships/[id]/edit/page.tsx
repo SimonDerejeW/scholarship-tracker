@@ -26,7 +26,11 @@ async function EditScholarship({
         {scholarship.name}
       </BackLink>
       <PageTitle className="mt-2">Edit Scholarship</PageTitle>
-      <PageLede>Changes are shared with everyone in the circle.</PageLede>
+      <PageLede>
+        {scholarship.isPrivate
+          ? "It's Private: only you can see it."
+          : "Changes are shared with everyone in the circle."}
+      </PageLede>
       <ScholarshipForm
         action={editScholarship.bind(null, scholarship.id)}
         scholarship={scholarship}

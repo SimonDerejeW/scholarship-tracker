@@ -50,6 +50,13 @@
       "when": 1793785295844,
       "tag": "0006_access",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797074729837,
+      "tag": "0007_private_entries",
+      "breakpoints": true
     }
   ]
 }

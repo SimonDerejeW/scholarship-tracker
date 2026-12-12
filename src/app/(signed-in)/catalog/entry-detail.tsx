@@ -3,17 +3,21 @@ import { ExternalLink, Pencil, Plus } from "lucide-react";
 import { BoardColumns, BoardRows, boardRow, PageTitle, SectionHeading } from "@/components/board";
 import { Button } from "@/components/ui/button";
 import type { CatalogEntry } from "@/core";
-import { deleteCatalogEntry } from "@/server/catalog-actions";
+import { deleteCatalogEntry, findInCatalog, shareToCatalog } from "@/server/catalog-actions";
 import { requireMember } from "@/server/session";
 import { DateBlock } from "./date-block";
 import { DeleteEntry } from "./delete-entry";
+import { AlreadyAdded } from "./forms";
+import { ShareToCatalog } from "./share-to-catalog";
 import { entryHref, KIND_NAMES } from "./routes";
+import { Private } from "./tags";
 import { Tracking } from "./tracking";
 
 type Entry = {
   name: string;
   link: string | null;
   notes: string | null;
+  isPrivate: boolean;
   addedBy: { id: string; name: string };
   deadlines: { id: number; label: string; date: string }[];
   requirements: { id: number; label: string; note: string | null }[];
@@ -39,8 +43,11 @@ export function EntryDetail({
     <article>
       <div className="mt-2 flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="board-caps text-label font-semibold text-muted-foreground">
-            {KIND_NAMES[entry.kind]}
+          <p className="flex items-center gap-2">
+            <span className="board-caps text-label font-semibold text-muted-foreground">
+              {KIND_NAMES[entry.kind]}
+            </span>
+            {data.isPrivate && <Private />}
           </p>
           <PageTitle entryName className="mt-1">
             {data.name}
@@ -120,35 +127,59 @@ export function EntryDetail({
         )}
       </Section>
 
-      <AddedBy entry={entry} addedBy={data.addedBy} />
+      <AddedBy entry={entry} data={data} />
     </article>
   );
 }
 
-/** Who added the entry; the Member who did is offered its delete. */
-async function AddedBy({
-  entry,
-  addedBy,
-}: {
-  entry: CatalogEntry;
-  addedBy: { id: string; name: string };
-}) {
+/**
+ * Who added the entry; the Member who did is offered its delete. A Private entry is always the
+ * Member's own, and they are offered sharing it to the Catalog, with anything already added
+ * that looks like it.
+ */
+async function AddedBy({ entry, data }: { entry: CatalogEntry; data: Entry }) {
   const member = await requireMember();
-  if (addedBy.id !== member.id) {
+  const kindName = KIND_NAMES[entry.kind];
+  if (data.addedBy.id !== member.id) {
     return (
       <p className="mt-10 text-sm text-muted-foreground">
-        Added by {addedBy.name}, the only Member who can delete it.
+        Added by {data.addedBy.name}, the only Member who can delete it.
       </p>
     );
   }
+  const deleteEntry = (
+    <DeleteEntry
+      kindName={kindName}
+      isPrivate={data.isPrivate}
+      action={deleteCatalogEntry.bind(null, entry)}
+    />
+  );
+  if (!data.isPrivate) {
+    return (
+      <div className="mt-10 flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">Added by you</p>
+        {deleteEntry}
+      </div>
+    );
+  }
+  const matches = await findInCatalog(entry.kind, data.name, entry.id);
   return (
-    <div className="mt-10 flex flex-col gap-1">
-      <p className="text-sm text-muted-foreground">Added by you</p>
-      <DeleteEntry
-        kindName={KIND_NAMES[entry.kind]}
-        action={deleteCatalogEntry.bind(null, entry)}
-      />
-    </div>
+    <section className="mt-10">
+      <SectionHeading>Private</SectionHeading>
+      <p className="mt-4 max-w-prose text-muted-foreground">
+        Added by you, and only you can see it. Share it to the Catalog and everyone in the circle
+        will see it and can edit it.
+      </p>
+      {matches.length > 0 && (
+        <div className="mt-4">
+          <AlreadyAdded matches={matches} kind={entry.kind} />
+        </div>
+      )}
+      <div className="mt-4 flex flex-col gap-1">
+        <ShareToCatalog action={shareToCatalog.bind(null, entry)} />
+        {deleteEntry}
+      </div>
+    </section>
   );
 }
 

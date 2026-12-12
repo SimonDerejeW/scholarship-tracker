@@ -17,7 +17,7 @@ export function applicationOperations(db: Db) {
      * A Member has at most one Application per entry.
      */
     async startApplication(memberId: string, entry: CatalogEntry): Promise<number> {
-      await requireEntry(db, entry);
+      await requireEntry(db, memberId, entry);
       const [row] = await db
         .insert(application)
         .values({ memberId, ...owner(entry) })

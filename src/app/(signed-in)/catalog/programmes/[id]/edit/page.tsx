@@ -24,7 +24,11 @@ async function EditProgramme({
         {programme.name}
       </BackLink>
       <PageTitle className="mt-2">Edit Programme</PageTitle>
-      <PageLede>Changes are shared with everyone in the circle.</PageLede>
+      <PageLede>
+        {programme.isPrivate
+          ? "It's Private: only you can see it."
+          : "Changes are shared with everyone in the circle."}
+      </PageLede>
       <ProgrammeForm
         action={editProgramme.bind(null, programme.id)}
         programme={programme}

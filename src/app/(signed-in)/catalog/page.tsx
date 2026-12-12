@@ -17,7 +17,7 @@ import { requireMember } from "@/server/session";
 import { today } from "@/server/today";
 import { CatalogSearch } from "./catalog-search";
 import { DateBlock } from "./date-block";
-import { FundingIncluded } from "./funding-included";
+import { FundingIncluded, Private } from "./tags";
 import { entryHref } from "./routes";
 
 export default function CatalogPage({ searchParams }: PageProps<"/catalog">) {
@@ -144,6 +144,25 @@ function NextDeadlineCell({ nextDeadline, deadlinesPassed }: NextDeadline) {
   );
 }
 
+/** A row's tags under its name, if it has any. */
+function EntryTags({
+  fundingIncluded = false,
+  isPrivate,
+}: {
+  fundingIncluded?: boolean;
+  isPrivate: boolean;
+}) {
+  if (!fundingIncluded && !isPrivate) {
+    return null;
+  }
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-1.5">
+      {isPrivate && <Private />}
+      {fundingIncluded && <FundingIncluded />}
+    </span>
+  );
+}
+
 /** Each row leads with its next Deadline; the rest is stacked on a phone, columns on desktop. */
 const rowLayout = "flex items-baseline gap-4";
 
@@ -179,11 +198,10 @@ function Programmes({
                   <span className="block font-display text-entry font-semibold">
                     {programme.name}
                   </span>
-                  {programme.fundingIncluded && (
-                    <span className="mt-1.5 block">
-                      <FundingIncluded />
-                    </span>
-                  )}
+                  <EntryTags
+                    fundingIncluded={programme.fundingIncluded}
+                    isPrivate={programme.isPrivate}
+                  />
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground sm:mt-0 sm:pt-px sm:text-base sm:text-foreground">
                   {programme.university}
@@ -229,8 +247,11 @@ function Scholarships({
             >
               <NextDeadlineCell {...scholarship} />
               <span className={`block min-w-0 flex-1 ${scholarshipColumns}`}>
-                <span className="block font-display text-entry font-semibold">
-                  {scholarship.name}
+                <span className="block">
+                  <span className="block font-display text-entry font-semibold">
+                    {scholarship.name}
+                  </span>
+                  <EntryTags isPrivate={scholarship.isPrivate} />
                 </span>
                 <span className="mt-1 block text-sm text-muted-foreground sm:mt-0 sm:pt-px sm:text-base sm:text-foreground">
                   {scholarship.provider}

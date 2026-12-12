@@ -1,5 +1,5 @@
-import { eq } from "drizzle-orm";
-import { entryListsOf } from "./entries";
+import { and, eq } from "drizzle-orm";
+import { entryListsOf, visibleTo, type Visibility } from "./entries";
 import { found, isId, optional, required, webAddress } from "./fields";
 import type { Db } from "./index";
 import { member, programme } from "./schema";
@@ -15,27 +15,44 @@ export type ProgrammeInput = {
 
 export function programmeOperations(db: Db) {
   return {
-    /** Adds a Programme to the Catalog, recording the Member who added it. Returns its id. */
-    async addProgramme(memberId: string, input: ProgrammeInput): Promise<number> {
+    /**
+     * Adds a Programme to the Catalog, or as the Member's Private entry, recording the Member who
+     * added it. Returns its id.
+     */
+    async addProgramme(
+      memberId: string,
+      input: ProgrammeInput,
+      visibility: Visibility = "catalog",
+    ): Promise<number> {
       const [row] = await db
         .insert(programme)
-        .values({ ...programmeFields(input), addedBy: memberId })
+        .values({
+          ...programmeFields(input),
+          isPrivate: visibility === "private",
+          addedBy: memberId,
+        })
         .returning({ id: programme.id });
       return row.id;
     },
 
-    /** Replaces a Programme's fields. Any Member may edit any Programme. */
-    async editProgramme(_memberId: string, id: number, input: ProgrammeInput): Promise<void> {
+    /**
+     * Replaces a Programme's fields. Any Member may edit a Catalog entry; only the Member who
+     * added a Private entry can see it, and so edit it.
+     */
+    async editProgramme(memberId: string, id: number, input: ProgrammeInput): Promise<void> {
       const rows = await db
         .update(programme)
         .set({ ...programmeFields(input), updatedAt: new Date() })
-        .where(eq(programme.id, id))
+        .where(and(eq(programme.id, id), visibleTo(programme, memberId)))
         .returning({ id: programme.id });
       found(rows, "Programme");
     },
 
-    /** A Programme with its Deadlines and Requirements, or null if there is none with this id. */
-    async getProgramme(_memberId: string, id: number) {
+    /**
+     * A Programme with its Deadlines and Requirements, or null if there is none with this id that
+     * the Member can see.
+     */
+    async getProgramme(memberId: string, id: number) {
       if (!isId(id)) {
         return null;
       }
@@ -48,11 +65,12 @@ export function programmeOperations(db: Db) {
           link: programme.link,
           fundingIncluded: programme.fundingIncluded,
           notes: programme.notes,
+          isPrivate: programme.isPrivate,
           addedBy: { id: member.id, name: member.name },
         })
         .from(programme)
         .innerJoin(member, eq(member.id, programme.addedBy))
-        .where(eq(programme.id, id));
+        .where(and(eq(programme.id, id), visibleTo(programme, memberId)));
       if (!row) {
         return null;
       }

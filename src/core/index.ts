@@ -8,11 +8,12 @@ import { programmeOperations } from "./programmes";
 import { requirementPoolOperations } from "./requirement-pool";
 import { scholarshipOperations } from "./scholarships";
 import { searchOperations } from "./search";
+import { sharingOperations } from "./sharing";
 import type * as schema from "./schema";
 import { upcomingOperations } from "./upcoming";
 
 export type { Stage } from "./applications";
-export type { CatalogEntry } from "./entries";
+export type { CatalogEntry, Visibility } from "./entries";
 export type { StageFilter } from "./upcoming";
 export { MOVING_STAGES, OPEN_STAGES, toStageFilter } from "./upcoming";
 export { STAGES } from "./schema";
@@ -37,6 +38,7 @@ export function createCore({ db, adminEmail }: CoreConfig) {
     ...scholarshipOperations(db),
     ...entryListOperations(db),
     ...searchOperations(db),
+    ...sharingOperations(db),
     ...deletionOperations(db),
     ...requirementPoolOperations(db),
     ...applicationOperations(db),
